@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  :root{
+    --ink:#0A0A0C; --ink2:#101014; --line:#26262F; --line2:#33333F;
+    --lime:#D3F26A; --coral:#FF5C3E; --amber:#FFB84D; --emerald:#4ADE8B;
+    --tx:#EDEDF2; --tx2:#9A9AA8; --tx3:#5E5E6E;
+  }
+  *{box-sizing:border-box}
+  body{
+    width:308px; margin:0; padding:18px;
+    background:var(--ink); color:var(--tx);
+    font:500 13px/1.5 Inter,-apple-system,sans-serif;
+    background-image:radial-gradient(420px 200px at 100% -10%, rgba(211,242,106,.08), transparent 60%);
+  }
+  .brand{display:flex;align-items:center;gap:9px;margin-bottom:2px}
+  .brand b{font-size:14.5px;font-weight:700;letter-spacing:.04em}
+  .sub{color:var(--tx3);font:500 10px 'JetBrains Mono',monospace;letter-spacing:.1em;margin:2px 0 16px 25px}
+
+  .row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:11px 13px;border:1px solid var(--line);border-radius:10px;
+    margin-bottom:9px;background:var(--ink2);
+  }
+  .row b{font-size:12px;font-weight:600}
+  .backend{margin:0 0 9px;padding:10px 13px;border:1px solid var(--line);border-radius:10px;background:var(--ink2)}
+  .backend label{display:block;color:var(--tx3);font:500 9px 'JetBrains Mono',monospace;letter-spacing:.08em;margin-bottom:6px}
+  .backend input{width:100%;border:1px solid var(--line);border-radius:6px;background:var(--ink);color:var(--tx);padding:8px;font-size:11px}
+
+  .mode{
+    display:block;padding:12px 13px;border:1px solid var(--line);
+    border-radius:10px;margin-bottom:9px;background:var(--ink2);cursor:pointer;
+    transition:border-color .15s;
+  }
+  .mode:hover{border-color:var(--line2)}
+  .mode.active{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset, 0 0 20px rgba(211,242,106,.1)}
+  .mode .hd{display:flex;justify-content:space-between;align-items:center}
+  .mode b{font-size:12.5px;font-weight:600}
+  .mode p{margin:5px 0 0;color:var(--tx2);font-size:11px;line-height:1.5}
+  .mode input{accent-color:var(--lime);width:15px;height:15px}
+  input[type="checkbox"]{accent-color:var(--lime);width:16px;height:16px}
+
+  #status{
+    display:flex;align-items:center;gap:7px;margin-top:8px;padding:8px 10px;
+    font:500 10px 'JetBrains Mono',monospace;color:var(--tx3);letter-spacing:.03em;
+    border-top:1px solid var(--line);
+  }
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;flex-shrink:0}
+</style>
+</head>
+<body>
+  <div class="brand">
+    <svg width="17" height="20" viewBox="0 0 26 30" fill="none">
+      <path d="M13 1.2 25 5.4v9.1c0 7.6-5.1 12.9-12 14.5C6.1 27.4 1 22.1 1 14.5V5.4z" stroke="#D3F26A" stroke-width="1.6"/>
+      <path d="M13 7.6v14.2M7.4 11.3l11.2 6.8M18.6 11.3 7.4 18.1" stroke="#D3F26A" stroke-width="1.2" opacity=".85"/>
+    </svg>
+    <b>CHITTHIAI GUARD</b>
+  </div>
+  <div class="sub">LIVE SHIELD — GMAIL · WHATSAPP WEB</div>
+
+  <div class="row">
+    <b>Protection</b>
+    <input type="checkbox" id="enabled">
+  </div>
+
+  <div class="backend">
+    <label for="backend">REVIEW SERVICE URL</label>
+    <input id="backend" type="url" placeholder="https://your-service.onrender.com" spellcheck="false">
+  </div>
+
+  <label class="mode" id="modePrivate">
+    <div class="hd"><b>🔒 Privacy Shield</b><input type="radio" name="mode" value="private"></div>
+    <p>Scans 100% on-device. Zero network calls — your messages never leave the browser.</p>
+  </label>
+
+  <label class="mode" id="modeCloud">
+    <div class="hd"><b>🌐 AI Deep Scan</b><input type="radio" name="mode" value="cloud"></div>
+    <p>You consent to send suspicious-looking messages to ChitthiAI. Clean messages are filtered on-device and never sent.</p>
+  </label>
+
+  <div id="status"><span class="dot" style="background:#5E5E6E"></span>checking backend…</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

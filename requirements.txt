@@ -1,0 +1,7 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+groq>=0.20,<1
+python-dotenv>=1.0,<2
+google-generativeai>=0.8,<1
+openai>=1.70,<2
+httpx>=0.27,<1
