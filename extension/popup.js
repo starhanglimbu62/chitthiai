@@ -4,6 +4,7 @@ const enabledEl = document.getElementById("enabled");
 const radios = document.querySelectorAll('input[name="mode"]');
 const statusEl = document.getElementById("status");
 const backendEl = document.getElementById("backend");
+const DEFAULT_BACKEND = "https://chitthiai.onrender.com";
 
 function paintModes(mode) {
   document.getElementById("modePrivate").classList.toggle("active", mode === "private");
@@ -29,7 +30,7 @@ function updateBackendStatus(mode, backend) {
   });
 }
 
-chrome.storage.sync.get({ enabled: true, mode: "private", backend: "" }, (s) => {
+chrome.storage.sync.get({ enabled: true, mode: "private", backend: DEFAULT_BACKEND }, (s) => {
   enabledEl.checked = s.enabled;
   backendEl.value = s.backend;
   for (const r of radios) r.checked = r.value === s.mode;
@@ -59,7 +60,7 @@ for (const r of radios) {
     if (r.checked) {
       chrome.storage.sync.set({ mode: r.value });
       paintModes(r.value);
-      chrome.storage.sync.get({ backend: "" }, (settings) => {
+      chrome.storage.sync.get({ backend: DEFAULT_BACKEND }, (settings) => {
         updateBackendStatus(r.value, settings.backend);
       });
     }

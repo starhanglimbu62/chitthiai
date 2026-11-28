@@ -1,11 +1,11 @@
 // ChitthiAI review service worker.
 
-const DEFAULT_BACKEND = "";
+const DEFAULT_BACKEND = "https://chitthiai.onrender.com";
 
 function getBackend(callback) {
   if (chrome.storage && chrome.storage.sync) {
     chrome.storage.sync.get({ backend: DEFAULT_BACKEND }, (settings) => {
-      callback(String(settings.backend || DEFAULT_BACKEND).replace(/\/+$/, ""));
+      callback(String(settings.backend || "").replace(/\/+$/, ""));
     });
   } else {
     callback(DEFAULT_BACKEND);

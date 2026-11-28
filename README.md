@@ -342,7 +342,7 @@ After deployment:
 
 1. Open `chrome://extensions`, enable Developer mode, and load `extension/`.
 2. Open the extension popup.
-3. Enter the deployed HTTPS URL in **Review service URL**, for example `https://chitthiai.onrender.com`.
+3. The extension defaults to `https://chitthiai.onrender.com`. Change **Review service URL** only if using a different deployment or local development.
 4. Reload Gmail or WhatsApp Web.
 5. Privacy Shield sends no message content to any server.
 6. AI Deep Scan sends only suspicious messages identified by the local prefilter to the configured URL.
