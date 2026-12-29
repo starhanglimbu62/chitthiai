@@ -1,23 +1,27 @@
 {
   "manifest_version": 3,
   "name": "ChitthiAI — Message Risk Review",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Reviews suspicious Gmail and WhatsApp messages with on-device rules or an opted-in ChitthiAI review service.",
   "permissions": ["storage"],
-  "host_permissions": ["http://localhost/*", "https://*/*"],
+  "host_permissions": [
+    "https://chitthiai.onrender.com/*",
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "background.js" },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "ChitthiAI Guard"
+    "default_title": "ChitthiAI"
   },
   "content_scripts": [
     {
       "matches": [
         "https://mail.google.com/*",
-        "https://web.whatsapp.com/*",
-        "http://localhost:8000/*"
+        "https://web.whatsapp.com/*"
       ],
-      "js": ["content.js"],
+      "js": ["rules.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

@@ -78,7 +78,7 @@ def _set_security_headers(response, path: str) -> None:
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if path in NO_STORE_PATHS:
         response.headers["Cache-Control"] = "no-store"
-    if path == "/":
+    if path in {"/", "/inbox"}:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
             "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'"
@@ -297,6 +297,11 @@ def home() -> FileResponse:
 @app.get("/inbox")
 def demo_inbox() -> FileResponse:
     return FileResponse(HERE / "demo-inbox.html")
+
+
+@app.get("/rules.js", include_in_schema=False)
+def shared_rules_js() -> FileResponse:
+    return FileResponse(HERE / "extension" / "rules.js", media_type="application/javascript")
 
 
 @app.get("/health")
