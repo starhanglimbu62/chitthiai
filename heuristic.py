@@ -1,7 +1,7 @@
 """heuristic.py — deterministic rule-based scorer.
 
 Loads the single shared rule table in rules.json (also used to generate
-extension/rules.js for on-device Privacy Shield scoring). Runs in under a
+extension/rules.js for on-device check scoring). Runs in under a
 millisecond with zero network calls and produces a real score, locatable
 flags with reasons, a score breakdown, and category-based teaching tips.
 """

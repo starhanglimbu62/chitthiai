@@ -216,11 +216,12 @@ def test_few_shot_examples_never_use_test_split_rows():
 
     system = engine.build_detect_system_prompt("whatsapp")
     train_texts = {r["message"] for r in engine._train_examples()}
-    for line in open("data/chitthiai_messages.jsonl", encoding="utf-8"):
-        if line.strip():
-            row = json.loads(line)
-            if row["split"] != "train":
-                assert row["message"] not in system
+    with open("data/chitthiai_messages.jsonl", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                row = json.loads(line)
+                if row["split"] != "train":
+                    assert row["message"] not in system
 
 
 def test_fallback_result_is_rules_only_and_never_leaks_private_keys(monkeypatch):

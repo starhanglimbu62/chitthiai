@@ -1,4 +1,4 @@
-"""Opt-in live LLM smoke checks (folded in from verify.py).
+"""Opt-in live LLM smoke checks against configured LLM providers.
 
 Skipped by default so the normal suite runs fast and offline. Run with:
     RUN_LIVE_LLM_TESTS=1 pytest tests/test_live_llm.py -q
