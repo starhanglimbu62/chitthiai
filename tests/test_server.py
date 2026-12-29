@@ -139,7 +139,8 @@ def test_analyze_does_not_open_jsonl_on_requests(monkeypatch):
         assert resp.status_code == 200
 
 
-def test_llm_budget_bounds_total_provider_time(monkeypatch):    import time
+def test_llm_budget_bounds_total_provider_time(monkeypatch):
+    import time
 
     calls = []
 
