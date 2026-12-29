@@ -107,12 +107,7 @@ def guard_input(message: str) -> dict:
 # ---------------------------------------------------------------------------
 
 # Label is derived from the score — never taken on the model's word.
-def label_for_score(score: int) -> str:
-    if score < 30:
-        return "Safe"
-    if score < 60:
-        return "Suspicious"
-    return "High Risk"
+from heuristic import label_for_score  # noqa: E402,F401
 
 
 _CONTACT_RE = re.compile(r"https?://\S+|www\.\S+|\b\d{10,}\b")

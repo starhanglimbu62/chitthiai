@@ -73,7 +73,7 @@ import re
 from pathlib import Path
 from typing import Callable, Optional
 
-from grounding import CHANNEL_BIASES, INDIA_RED_FLAGS, MOCK_MESSAGES
+from grounding import CHANNEL_BIASES, NEPAL_RED_FLAGS, MOCK_MESSAGES
 
 # An LlmFn takes (system_prompt, user_prompt) and returns the model's raw
 # text response. app.py injects one that reuses the scaffold's existing
@@ -231,7 +231,7 @@ def _sanitize_analysis(parsed: dict, channel: str, text: str) -> dict:
 
 def build_detect_system_prompt(channel: str) -> str:
     bias = CHANNEL_BIASES.get(channel, CHANNEL_BIASES["sms"])
-    rules_text = "\n".join(f"- {rule}" for rule in INDIA_RED_FLAGS)
+    rules_text = "\n".join(f"- {rule}" for rule in NEPAL_RED_FLAGS)
     few_shot_examples = []
     dataset_path = Path(__file__).parent / "data" / "chitthiai_messages.jsonl"
     if dataset_path.exists():
