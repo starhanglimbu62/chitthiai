@@ -147,7 +147,7 @@ def _sanitize_analysis(parsed: dict, channel: str, text: str) -> dict:
 
 @lru_cache(maxsize=1)
 def _train_examples() -> tuple[dict, ...]:
-    """Read training-split reference rows once per process (never test rows)."""
+    """Read training-split reference rows once at startup (never test rows)."""
     dataset_path = Path(__file__).parent / "data" / "chitthiai_messages.jsonl"
     if not dataset_path.exists():
         return ()
@@ -163,15 +163,18 @@ def _train_examples() -> tuple[dict, ...]:
         return ()
 
 
-def build_detect_system_prompt(channel: str) -> str:
+_DATASET_TO_VERDICT = {"legitimate": "Safe", "spam": "Suspicious", "phishing": "High Risk"}
+
+
+def _build_system_prompt(channel: str) -> str:
     bias = CHANNEL_BIASES.get(channel, CHANNEL_BIASES["sms"])
     rules_text = "\n".join(f"- {rule}" for rule in NEPAL_RED_FLAGS)
     train_rows = _train_examples()
     exact = [r for r in train_rows if r.get("channel") == channel]
-    fallback = [r for r in train_rows if r.get("channel") == "sms" and r not in exact]
+    fallback = [r for r in train_rows if r.get("channel") != channel]
     few_shot_examples = (exact + fallback)[:6]
     few_shot_text = "\n".join(
-        f"- {item['label'].upper()}/{item['risk_level'].upper()}: \"{item['message']}\" "
+        f"- [{item['channel']}] {_DATASET_TO_VERDICT.get(item['label'], 'Suspicious')}: \"{item['message']}\" "
         f"-> {item['explanation']}"
         for item in few_shot_examples
     )
@@ -226,6 +229,13 @@ character, including punctuation and case — do not paraphrase or translate it.
 - Never include URLs or phone numbers in "safe_next_action"; refer only to \
 "the official app or website you already use". Never claim you blocked or deleted anything.
 - Output nothing except the JSON object."""
+
+
+SYSTEM_PROMPTS = {ch: _build_system_prompt(ch) for ch in sorted(VALID_CHANNELS)}
+
+
+def build_detect_system_prompt(channel: str) -> str:
+    return SYSTEM_PROMPTS.get(channel, SYSTEM_PROMPTS["sms"])
 
 
 def analyze_message(text: str, channel: str, llm_fn: LlmFn) -> dict:

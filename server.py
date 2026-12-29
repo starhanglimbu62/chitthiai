@@ -65,10 +65,10 @@ app.add_middleware(
 
 MAX_REQUEST_BYTES = 64 * 1024
 RATE_WINDOW_SECONDS = 60
-RATE_LIMIT_PER_WINDOW = 30
+RATE_LIMIT_PER_WINDOW = 60
 RATE_LIMITED_PATHS = {"/analyze", "/drill"}
 NO_STORE_PATHS = {"/analyze", "/drill", "/health"}
-_request_times: dict[str, deque] = {}
+_request_times: dict[tuple[str, str], deque] = {}
 
 
 def _set_security_headers(response, path: str) -> None:
@@ -100,8 +100,9 @@ async def request_guards(request: Request, call_next):
 
     if path in RATE_LIMITED_PATHS:
         client = request.client.host if request.client else "unknown"
+        key = (client, path)
         now = time.monotonic()
-        times = _request_times.setdefault(client, deque())
+        times = _request_times.setdefault(key, deque())
         while times and now - times[0] > RATE_WINDOW_SECONDS:
             times.popleft()
         if len(times) >= RATE_LIMIT_PER_WINDOW:
@@ -113,9 +114,15 @@ async def request_guards(request: Request, call_next):
             _set_security_headers(resp, path)
             return resp
         times.append(now)
-        if len(_request_times) > 128:
-            for ip in [ip for ip, dq in _request_times.items() if not dq]:
-                _request_times.pop(ip, None)
+        if len(_request_times) > 200:
+            stale = []
+            for bucket_key, dq in _request_times.items():
+                while dq and now - dq[0] > RATE_WINDOW_SECONDS:
+                    dq.popleft()
+                if not dq:
+                    stale.append(bucket_key)
+            for bucket_key in stale:
+                _request_times.pop(bucket_key, None)
 
     response = await call_next(request)
     _set_security_headers(response, path)

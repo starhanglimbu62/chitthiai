@@ -106,8 +106,40 @@ def test_cors_allows_extension_origin_without_credentials():
     assert "access-control-allow-credentials" not in resp.headers
 
 
-def test_llm_budget_bounds_total_provider_time(monkeypatch):
+def test_rate_limit_prunes_expired_ip_buckets(monkeypatch):
+    from collections import deque
     import time
+
+    monkeypatch.setattr(server, "RATE_LIMIT_PER_WINDOW", 100000)
+    now = time.monotonic()
+    server._request_times.clear()
+    for i in range(1200):
+        dq = deque([now - server.RATE_WINDOW_SECONDS - 10])
+        server._request_times[(f"10.0.{i // 256}.{i % 256}", "/analyze")] = dq
+
+    resp = client.post("/analyze", json={"message": "Hello friend, lunch tomorrow?", "channel": "sms"})
+    assert resp.status_code == 200
+    assert len(server._request_times) <= 210
+
+
+def test_analyze_does_not_open_jsonl_on_requests(monkeypatch):
+    from pathlib import Path
+
+    real_open = Path.open
+
+    def guarded_open(self, *args, **kwargs):
+        if self.suffix == ".jsonl":
+            raise AssertionError(f"Unexpected disk read of {self}")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded_open)
+    payload = {"message": "Share your OTP now to keep your wallet active.", "channel": "sms"}
+    for _ in range(5):
+        resp = client.post("/analyze", json=payload)
+        assert resp.status_code == 200
+
+
+def test_llm_budget_bounds_total_provider_time(monkeypatch):    import time
 
     calls = []
 
