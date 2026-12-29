@@ -73,7 +73,7 @@
     },
     {
       "id": "unfamiliar_link",
-      "pattern": "https?://(?!(?:www\\.)?(?:google|gmail|microsoft|apple|amazon|paytm|onlinesbi|hdfc|icici|esewa|khalti)\\.(?:com|np)(?:/|\\s|$))[a-z0-9][a-z0-9-]*(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}",
+      "pattern": "https?://(?!(?:www\\.)?(?:google|gmail|microsoft|apple|amazon|paytm|onlinesbi|esewa|khalti)\\.(?:com(?:\\.np)?|np)(?:/|\\s|$)|(?:www\\.)?(?:nabilbank|nicasiabank|nepalbank|globalimebank)\\.com(?:\\.np)?(?:/|\\s|$))[a-z0-9][a-z0-9-]*(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}",
       "points": 15,
       "category": "link",
       "severity": "low",
@@ -81,12 +81,21 @@
     },
     {
       "id": "payment_demand",
-      "pattern": "\\bpay\\b[^.!?\\n]{0,25}(?:npr|rs\\.?\\s*[0-9]|rupees|rupiya|paisa|khalti|esewa|qr|fee)|(?:npr|rs\\.?)\\s*[0-9][[0-9],]*[^.!?\\n]{0,15}\\b(?:fee|deposit|charge)\\b|(?:khalti|esewa)\\s*(?:ma|मा)?\\s*transfer|\\btransfer\\b[^.!?\\n]{0,20}(?:npr|rs\\.?\\s*[0-9]|khalti|esewa)|pathau[a-z]*[^.!?\\n]{0,20}(?:rupiya|paisa|npr|rs\\.?)",
+      "pattern": "\\bpay\\b[^.!?\\n]{0,25}(?:npr|rs\\.?\\s*[0-9]|rupees|rupiya|paisa|khalti|esewa|qr|fee)|(?:npr|rs\\.?)\\s*[0-9][0-9,]*[^.!?\\n]{0,15}\\b(?:fee|deposit|charge)\\b|(?:khalti|esewa)\\s*(?:ma|मा)?\\s*transfer|\\btransfer\\b[^.!?\\n]{0,20}(?:npr|rs\\.?\\s*[0-9]|khalti|esewa)",
       "points": 25,
       "category": "payment",
       "severity": "medium",
       "why": "Demands money via wallet, transfer, QR, or a specific rupee payment.",
       "exclude_if": "balance:|payment (?:successful|received|confirmed)|you (?:sent|paid|received)|transaction (?:id|confirmation)|no fee|free of charge"
+    },
+    {
+      "id": "romanized_money_ask",
+      "pattern": "pathau[a-z]*[^.!?\\n]{0,20}(?:rupiya|paisa|npr|rs\\.?|[0-9])|(?:rupiya|paisa)\\s+pathau[a-z]*|[0-9][0-9,]*\\s*(?:rupiya|paisa)[^.!?\\n]{0,20}pathau[a-z]*|transfer\\s+garnu[a-z]*",
+      "points": 30,
+      "category": "payment",
+      "severity": "medium",
+      "why": "Asks you to send money directly using Romanized Nepali transfer wording.",
+      "exclude_if": "balance:|payment (?:successful|received|confirmed)|you (?:sent|paid|received)"
     },
     {
       "id": "advance_fee",
@@ -115,7 +124,7 @@
     },
     {
       "id": "threat_suspension",
-      "pattern": "suspend|blocked|deactivat|will be cancel|account.{0,20}clos|seat.{0,15}cancel|block huncha|block ho|band ho|निलम्बन",
+      "pattern": "suspend|blocked|deactivat|will be cancel|account.{0,20}clos|seat.{0,15}cancel|block hunchh?a|block ho|band ho|निलम्बन",
       "points": 22,
       "category": "authority",
       "severity": "medium",

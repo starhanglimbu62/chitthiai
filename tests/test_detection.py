@@ -39,7 +39,7 @@ def test_legitimate_keyword_hard_negatives():
     ]
     for message in samples:
         result = heuristic.analyze(message, "sms")
-        assert result["classification"] == "legitimate"
+        assert result["label"] == "Safe"
         assert result["risk_score"] < 30
 
 
@@ -51,7 +51,7 @@ def test_obvious_and_sophisticated_phishing():
     ]
     for message in samples:
         result = heuristic.analyze(message, "whatsapp")
-        assert result["classification"] in {"phishing", "suspicious"}
+        assert result["label"] in {"Suspicious", "High Risk"}
         assert result["risk_score"] >= 30
 
 
@@ -60,7 +60,7 @@ def test_spam_is_not_treated_as_credential_phishing():
         "Limited-time course sale: 30% discount. Subscribe now; unsubscribe anytime.",
         "email",
     )
-    assert result["classification"] == "spam"
+    assert result["label"] == "Suspicious"
     assert result["risk_score"] < 60
 
 

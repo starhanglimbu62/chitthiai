@@ -332,7 +332,7 @@ def analyze(body: AnalyzeIn):
     #    offsets the UI highlights are always valid.
     teach = engine.build_teach_layer(analysis, clean)
 
-    provider = analysis.get("provider") if analysis.get("_fallback") else _last_provider
+    provider = analysis.get("provider") if analysis.get("provider") == "heuristic" else _last_provider
 
     return {
         **analysis,
