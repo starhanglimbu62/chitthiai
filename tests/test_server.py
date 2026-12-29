@@ -37,7 +37,7 @@ def test_malformed_and_empty_analysis_requests():
     assert client.post("/analyze", json={}).status_code == 422
     assert client.post("/analyze", json={"message": "   ", "channel": "sms"}).status_code == 422
     assert client.post("/analyze", json={"message": "hello", "channel": "other"}).status_code == 422
-    assert client.post("/analyze", data="{not json", headers={"Content-Type": "application/json"}).status_code == 422
+    assert client.post("/analyze", content="{not json", headers={"Content-Type": "application/json"}).status_code == 422
 
 
 def test_oversized_request_is_rejected():

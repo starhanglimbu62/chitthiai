@@ -12,6 +12,7 @@ extension calls from inside Gmail / WhatsApp Web.
 Run:  ./venv/bin/uvicorn server:app --host 127.0.0.1 --port 8000
 """
 
+import logging
 import os
 import time
 from pathlib import Path
@@ -134,7 +135,7 @@ GROQ_MODEL = os.getenv("CHITTHIAI_GROQ_MODEL", os.getenv("KAVACH_GROQ_MODEL", "l
 GEMINI_MODEL = os.getenv("CHITTHIAI_GEMINI_MODEL", os.getenv("KAVACH_GEMINI_MODEL", "gemini-2.0-flash"))
 OPENAI_MODEL = os.getenv("CHITTHIAI_OPENAI_MODEL", os.getenv("KAVACH_OPENAI_MODEL", "gpt-4o-mini"))
 
-_last_provider = "none"
+logger = logging.getLogger("chitthiai")
 
 
 def _groq(system: str, user: str) -> str:
@@ -186,28 +187,26 @@ _PROVIDERS = [("groq", "GROQ_API_KEY", _groq),
               ("openai", "OPENAI_API_KEY", _openai)]
 
 
-def llm_fn(system: str, user: str) -> str:
-    """Try each configured provider in order. Raises only if all fail."""
-    global _last_provider
-    errors = []
+def llm_fn(system: str, user: str, meta: dict | None = None) -> str:
+    """Try each configured provider in order, recording which one answered in `meta`."""
+    tried = []
     for name, env_key, fn in _PROVIDERS:
         if not os.getenv(env_key):
             continue
+        tried.append(name)
         try:
             out = fn(system, user)
-            _last_provider = name
+            if meta is not None:
+                meta["provider"] = name
             return out
         except Exception as exc:
-            errors.append(name)
-    _last_provider = "none"
+            # Log provider name and error type only — never log message text.
+            logger.warning("LLM provider %s failed (%s)", name, type(exc).__name__)
     raise RuntimeError(
         "all configured providers failed"
-        if errors
+        if tried
         else "no LLM API key configured"
     )
-
-
-engine.set_llm_fn(llm_fn)
 
 
 # ---------------------------------------------------------------------------
@@ -278,66 +277,58 @@ def health() -> dict:
 
 @app.post("/analyze")
 def analyze(body: AnalyzeIn):
-    original = body.message or ""
-
-    # 1. INPUT GUARD — before the model sees anything.
-    guard = guardrails.guard_input(original)
+    guard = guardrails.guard_input(body.message)
     if not guard["ok"]:
         return JSONResponse(status_code=400, content={"error": guard["error"]})
 
-    clean = guard["clean_text"]
-
-    # 2. DETECT — Yash's engine, provider-agnostic.
+    # Original message text with only zero-width characters removed. Never
+    # redact spans out of it — offsets and rules run on this exact string.
+    text = guard["clean_text"]
     t0 = time.time()
-    analysis = engine.analyze_message(clean, body.channel)
+    rule = heuristic.analyze(text, body.channel)
+    meta: dict = {}
+
+    analysis = engine.analyze_message(
+        text, body.channel, llm_fn=lambda s, u: llm_fn(s, u, meta)
+    )
     latency_ms = int((time.time() - t0) * 1000)
 
-    # If the LLM failed (rate limit / offline / junk), the engine returns a
-    # flat 50 with no flags. Replace that with the real rule-based scorer so
-    # the user still gets a meaningful score WITH reasons, never a blind 50.
     if analysis.get("_fallback"):
-        analysis = heuristic.analyze(clean, body.channel)
+        # Offline / LLM unavailable: deterministic rules are the full result.
+        analysis = rule
+        provider = "heuristic"
     else:
-        # CORROBORATION GUARDRAIL. The rule engine covers every concrete
-        # phishing signal in this domain (money, links, OTP/credentials,
-        # urgency, authority, reward). Cross-check the AI against it:
-        rule = heuristic.analyze(clean, body.channel)
+        # Code owns score and label. Never lower a risky verdict (AI or rules)
+        # down to Safe: take the higher signal and merge locatable flags.
         ai_score = analysis.get("risk_score", 0)
+        analysis["risk_score"] = max(ai_score, rule["risk_score"])
 
-        if ai_score >= 45 and not rule["flags"]:
-            # AI cried "risk" but NO concrete signal exists in the text — it is
-            # almost certainly over-reacting to noise (emoji, gibberish, random
-            # numbers). Ground the verdict; the AI does not get to cry wolf.
-            analysis["risk_score"] = min(ai_score, 15)
-            analysis["flags"] = []
-            analysis["confidence"] = 55
-            analysis["safe_next_action"] = (
-                "No concrete phishing signals were found in this message. "
-                "It looks safe — but always verify unexpected payment or login "
-                "requests through an official channel."
-            )
-            analysis["_grounded"] = True
-        elif not analysis.get("flags") and rule["flags"]:
-            # AI gave a risky score but no evidence — borrow the rule engine's
-            # flags so a risky verdict always shows exactly what triggered it.
-            analysis["flags"] = rule["flags"]
+        flags = list(analysis.get("flags") or [])
+        seen = {f["phrase"].lower() for f in flags if isinstance(f, dict)}
+        for f in rule["flags"]:
+            if f["phrase"].lower() not in seen:
+                flags.append(f)
+                seen.add(f["phrase"].lower())
+        analysis["flags"] = flags
+        if analysis["risk_score"] <= rule["risk_score"]:
+            analysis["score_breakdown"] = rule.get("score_breakdown", [])
+        provider = meta.get("provider", "groq")
 
-    # 3. OUTPUT GUARD — re-derive label, strip invented contacts, apply
-    #    the jailbreak override.
-    score_breakdown = analysis.pop("score_breakdown", [])
     analysis = guardrails.guard_output(analysis, guard)
-    analysis["score_breakdown"] = score_breakdown
 
-    # 4. TEACH — spans + lessons, computed against the CLEANED text so the
-    #    offsets the UI highlights are always valid.
-    teach = engine.build_teach_layer(analysis, clean)
-
-    provider = analysis.get("provider") if analysis.get("provider") == "heuristic" else _last_provider
+    # Locate non-overlapping spans once, then build flags and highlights from
+    # that SAME list so their counts and order can never disagree.
+    teach = engine.build_teach_layer(analysis, text)
+    highlighted = teach["highlighted_flags"]
+    analysis["flags"] = [
+        {k: h[k] for k in ("phrase", "category", "severity", "why")}
+        for h in highlighted
+    ]
 
     return {
         **analysis,
-        "message_examined": clean,
-        "highlighted_flags": teach["highlighted_flags"],
+        "message_examined": text,
+        "highlighted_flags": highlighted,
         "teach_tips": teach["teach_tips"],
         "category_colors": grounding.CATEGORY_COLORS,
         "provider": provider,
@@ -350,7 +341,7 @@ def drill(body: DrillIn):
     guard = guardrails.guard_input(body.message)
     if not guard["ok"]:
         return JSONResponse(status_code=400, content={"error": guard["error"]})
-    return engine.generate_drill(guard["clean_text"], body.channel, body.n)
+    return engine.generate_drill(guard["clean_text"], body.channel, body.n, llm_fn=llm_fn)
 
 
 # Back-compat alias so the older extension build keeps working.

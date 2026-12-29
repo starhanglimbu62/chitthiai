@@ -1,4 +1,10 @@
-"""Reproducible local evaluation of ChitthiAI's deterministic fallback."""
+"""Local evaluation of ChitthiAI's deterministic fallback rules.
+
+Reports binary harmful-vs-legitimate metrics plus a score-band confusion
+matrix (Safe / Suspicious / High Risk vs dataset labels) so no parallel
+`classification` taxonomy is needed. These numbers measure the offline
+rules only, not the live LLM pipeline.
+"""
 
 import json
 from collections import Counter, defaultdict
@@ -6,87 +12,76 @@ from pathlib import Path
 
 import heuristic
 
-
 DATA_PATH = Path(__file__).parent / "data" / "chitthiai_messages.jsonl"
+DATASET_LABELS = ("legitimate", "spam", "phishing")
+SCORE_BANDS = ("Safe", "Suspicious", "High Risk")
 
 
 def metrics(rows):
-    labels = sorted({row["label"] for row in rows})
-    output = {}
-    tp = fp = fn = 0
-    for label in labels:
-        expected = sum(row["label"] == label for row in rows)
-        predicted = sum(row["predicted"] == label for row in rows)
-        current_tp = sum(row["label"] == label and row["predicted"] == label for row in rows)
-        current_fp = predicted - current_tp
-        current_fn = expected - current_tp
-        precision = current_tp / predicted if predicted else 0.0
-        recall = current_tp / expected if expected else 0.0
-        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-        output[label] = {
-            "precision": round(precision, 3),
-            "recall": round(recall, 3),
-            "f1": round(f1, 3),
-        }
-        tp += current_tp
-        fp += current_fp
-        fn += current_fn
-    accuracy = sum(row["label"] == row["predicted"] for row in rows) / len(rows) if rows else 0.0
-    binary_true_positive = sum(row["label"] != "legitimate" and row["predicted"] != "legitimate" for row in rows)
-    binary_true_negative = sum(row["label"] == "legitimate" and row["predicted"] == "legitimate" for row in rows)
-    false_positive = sum(row["label"] == "legitimate" and row["predicted"] != "legitimate" for row in rows)
-    false_negative = sum(row["label"] != "legitimate" and row["predicted"] == "legitimate" for row in rows)
-    legitimate = sum(row["label"] == "legitimate" for row in rows)
-    harmful = sum(row["label"] != "legitimate" for row in rows)
+    """rows: iterable of dicts with `label` (dataset) and `band` (Safe/...)."""
+    rows = list(rows)
+    legitimate = sum(r["label"] == "legitimate" for r in rows)
+    harmful = len(rows) - legitimate
+    fp = sum(r["label"] == "legitimate" and r["band"] != "Safe" for r in rows)
+    fn = sum(r["label"] != "legitimate" and r["band"] == "Safe" for r in rows)
+    tp = harmful - fn
+    tn = legitimate - fp
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
     return {
-        "accuracy": round(accuracy, 3),
-        "per_label": output,
-        "false_positive_rate": round(false_positive / legitimate, 3) if legitimate else 0.0,
-        "false_negative_rate": round(false_negative / harmful, 3) if harmful else 0.0,
-        "false_positives": false_positive,
-        "false_negatives": false_negative,
-        "binary_true_positives": binary_true_positive,
-        "binary_true_negatives": binary_true_negative,
+        "count": len(rows),
+        "false_positives": fp,
+        "false_negatives": fn,
+        "false_positive_rate": round(fp / legitimate, 3) if legitimate else 0.0,
+        "false_negative_rate": round(fn / harmful, 3) if harmful else 0.0,
+        "harmful_precision": round(precision, 3),
+        "harmful_recall": round(recall, 3),
+        "confusion_matrix": {
+            band: {
+                label: sum(
+                    r["band"] == band and r["label"] == label for r in rows
+                )
+                for label in DATASET_LABELS
+            }
+            for band in SCORE_BANDS
+        },
     }
 
 
-def main():
-    examples = []
-    with DATA_PATH.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            if line.strip():
-                examples.append(json.loads(line))
-    test_rows = [item for item in examples if item["split"] == "test"]
-    evaluated = []
-    for item in test_rows:
-        result = heuristic.analyze(item["message"], item["channel"])
-        predicted = result.get("classification", "suspicious")
-        if predicted == "scam":
-            predicted = "phishing"
-        evaluated.append({**item, "predicted": predicted})
+def evaluate_rows(examples, scorer):
+    return [
+        {**item, "band": scorer(item["message"], item["channel"])["label"]}
+        for item in examples
+    ]
 
+
+def report_for(examples, scorer):
+    evaluated = evaluate_rows(examples, scorer)
+    report = {"overall": metrics(evaluated), "by_channel": {}}
+    channels = defaultdict(list)
+    for row in evaluated:
+        channels[row["channel"]].append(row)
+    report["by_channel"] = {
+        ch: metrics(rows) for ch, rows in sorted(channels.items())
+    }
+    return report
+
+
+def main():
+    with DATA_PATH.open("r", encoding="utf-8") as handle:
+        examples = [json.loads(line) for line in handle if line.strip()]
+
+    test_rows = [item for item in examples if item["split"] == "test"]
     report = {
+        "note": "Deterministic fallback rules only — not live LLM accuracy.",
         "dataset": {
             "total": len(examples),
             "test": len(test_rows),
             "splits": dict(Counter(item["split"] for item in examples)),
             "labels": dict(Counter(item["label"] for item in examples)),
-            "channels": dict(Counter(item["channel"] for item in examples)),
-            "languages": dict(Counter(item["language"] for item in examples)),
         },
-        "overall": metrics(evaluated),
-        "by_channel": {},
-        "by_language": {},
+        "test_split": report_for(test_rows, heuristic.analyze),
     }
-    for field in ("channel", "language"):
-        groups = defaultdict(list)
-        for row in evaluated:
-            groups[row[field]].append(row)
-        report["by_" + field] = {
-            key: metrics(rows)
-            for key, rows in sorted(groups.items())
-        }
-
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

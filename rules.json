@@ -81,7 +81,7 @@
     },
     {
       "id": "payment_demand",
-      "pattern": "\\bpay\\b[^.!?\\n]{0,25}(?:npr|rs\\.?\\s*[0-9]|rupees|rupiya|paisa|khalti|esewa|qr|fee)|(?:npr|rs\\.?)\\s*[0-9][0-9,]*[^.!?\\n]{0,15}\\b(?:fee|deposit|charge)\\b|(?:khalti|esewa)\\s*(?:ma|मा)?\\s*transfer|\\btransfer\\b[^.!?\\n]{0,20}(?:npr|rs\\.?\\s*[0-9]|khalti|esewa)",
+      "pattern": "\\bpay\\b[^.!?\\n]{0,25}(?:npr\\s*[0-9][0-9,]*|rs\\.?\\s*[0-9][0-9,]*|rupees|rupiya|paisa|khalti|esewa|qr|fee)|(?:npr|rs\\.?)\\s*[0-9][0-9,]*[^.!?\\n]{0,15}\\b(?:fee|deposit|charge)\\b|(?:khalti|esewa)\\s*(?:ma|मा)?\\s*transfer|\\btransfer\\b[^.!?\\n]{0,20}(?:npr|rs\\.?\\s*[0-9]|khalti|esewa)",
       "points": 25,
       "category": "payment",
       "severity": "medium",
