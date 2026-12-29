@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+import grounding
 import server
 
 
@@ -30,9 +31,26 @@ def test_frontend_and_inbox_routes():
     assert client.get("/inbox").status_code == 200
     assert client.get("/docs").status_code == 404
     assert client.get("/guard.js").status_code == 404
-    assert client.get("/samples").status_code == 200
+    assert client.get("/samples").status_code == 404
     assert page.headers["x-content-type-options"] == "nosniff"
     assert page.headers["x-frame-options"] == "DENY"
+    csp = page.headers.get("content-security-policy", "")
+    assert "script-src 'self'" in csp
+    assert "'unsafe-inline'" not in csp
+    assert "<style" not in page.text
+    assert 'href="/static/app.css"' in page.text
+    assert 'src="/static/app.js"' in page.text
+    assert "Try demo inbox" in page.text
+    assert "?message=" not in page.text
+
+    css = client.get("/static/app.css")
+    js = client.get("/static/app.js")
+    assert css.status_code == 200 and js.status_code == 200
+    assert "tabular-nums" in css.text
+    assert "classification" not in js.text
+    assert "?message=" not in js.text
+    for color in grounding.CATEGORY_COLORS.values():
+        assert color in css.text
 
 
 def test_malformed_and_empty_analysis_requests():

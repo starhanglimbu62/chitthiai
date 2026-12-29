@@ -78,6 +78,11 @@ def _set_security_headers(response, path: str) -> None:
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if path in NO_STORE_PATHS:
         response.headers["Cache-Control"] = "no-store"
+    if path == "/":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'"
+        )
 
 
 @app.middleware("http")
@@ -376,9 +381,3 @@ def drill(body: DrillIn):
     if not guard["ok"]:
         return JSONResponse(status_code=400, content={"error": guard["error"]})
     return engine.generate_drill(guard["clean_text"], body.channel, body.n, llm_fn=llm_fn)
-
-
-@app.get("/samples")
-def samples():
-    """Mock messages from grounding.py — powers the case-file chips."""
-    return {"samples": grounding.MOCK_MESSAGES}
