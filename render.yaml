@@ -8,7 +8,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: CHITTHIAI_CORS_ORIGINS
-        sync: false
+        value: "*"
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY

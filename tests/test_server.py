@@ -29,8 +29,10 @@ def test_frontend_and_inbox_routes():
     assert logo.content.startswith(b"\x89PNG\r\n\x1a\n")
     assert client.get("/inbox").status_code == 200
     assert client.get("/docs").status_code == 404
-    assert client.get("/guard.js").status_code == 200
+    assert client.get("/guard.js").status_code == 404
     assert client.get("/samples").status_code == 200
+    assert page.headers["x-content-type-options"] == "nosniff"
+    assert page.headers["x-frame-options"] == "DENY"
 
 
 def test_malformed_and_empty_analysis_requests():
@@ -65,22 +67,64 @@ def test_missing_provider_keys_use_heuristic_fallback(monkeypatch):
     assert body["message_examined"] == "Share your OTP now via eSewa to avoid suspension."
 
 
-def test_drill_and_vaccinate_endpoints(monkeypatch):
-    for key in ("GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"):
-        monkeypatch.delenv(key, raising=False)
+def test_drill_endpoint_and_removed_vaccinate_route():
     drill = client.post(
         "/drill",
         json={"message": "Pay Rs. 500 for a scholarship.", "channel": "sms", "n": 3},
     )
     assert drill.status_code == 200
-    assert len(drill.json()["drill"]) >= 1
+    assert len(drill.json()["drill"]) == 3
+    assert drill.headers["cache-control"] == "no-store"
 
     vaccinate = client.post(
         "/vaccinate",
         json={"message": "Pay Rs. 500 for a scholarship.", "channel": "sms", "n": 3},
     )
-    assert vaccinate.status_code == 200
-    assert "items" in vaccinate.json()
+    assert vaccinate.status_code == 404
+
+
+def test_rate_limit_returns_429_with_headers():
+    payload = {"message": "Hello there, study group at 5?", "channel": "sms"}
+    for _ in range(server.RATE_LIMIT_PER_WINDOW):
+        assert client.post("/analyze", json=payload).status_code == 200
+    blocked = client.post("/analyze", json=payload)
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"] == str(server.RATE_WINDOW_SECONDS)
+    assert blocked.headers["x-content-type-options"] == "nosniff"
+
+
+def test_cors_allows_extension_origin_without_credentials():
+    resp = client.options(
+        "/analyze",
+        headers={
+            "Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers["access-control-allow-origin"] == "*"
+    assert "access-control-allow-credentials" not in resp.headers
+
+
+def test_llm_budget_bounds_total_provider_time(monkeypatch):
+    import time
+
+    calls = []
+
+    def slow_fail(system, user, timeout):
+        calls.append(timeout)
+        time.sleep(0.05)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "_PROVIDERS", [("p1", "K1", slow_fail), ("p2", "K2", slow_fail)])
+    monkeypatch.setenv("K1", "x")
+    monkeypatch.setenv("K2", "y")
+    monkeypatch.setattr(server, "TOTAL_LLM_BUDGET_SECONDS", 0.01)
+    try:
+        server.llm_fn("s", "u")
+    except RuntimeError:
+        pass
+    assert calls == []  # budget already exhausted before first provider runs
 
 
 def test_llm_dispatch_without_credentials_is_safe(monkeypatch):
